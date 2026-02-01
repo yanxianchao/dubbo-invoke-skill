@@ -1,0 +1,85 @@
+#!/bin/bash
+
+# Dubbo服务调用脚本
+# 自动发现服务提供者并调用服务
+
+set -e
+
+# 脚本目录
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+JAR_FILE="$SCRIPT_DIR/lib/dubbo-telnet-invoker.jar"
+
+# 检查jar文件是否存在
+[ ! -f "$JAR_FILE" ] && {
+    echo "错误：找不到dubbo-telnet-invoker.jar"
+    echo "请确保文件位于：$JAR_FILE"
+    exit 1
+}
+
+# 显示使用说明
+show_usage() {
+    echo "用法: $0 \"invoke 服务全限定名.方法名(参数)\" [主机:端口]"
+    echo ""
+    echo "示例:"
+    echo "  $0 \"invoke com.example.service.UserService.getUser(1)\""
+    echo "  $0 \"invoke com.example.service.UserService.getUser(1)\" 127.0.0.1:20880"
+    echo ""
+    echo "说明:"
+    echo "  - 如果不指定主机:端口，将自动从ZooKeeper发现服务提供者"
+    echo "  - 如果指定主机:端口，将直接调用该地址"
+}
+
+# 参数验证
+[ $# -eq 0 ] && {
+    show_usage
+    exit 1
+}
+
+# 解析参数
+INVOKE_CMD="$1"
+TARGET="${2:-}"
+
+# 验证命令格式
+[[ ! "$INVOKE_CMD" =~ ^invoke[[:space:]]+[a-zA-Z0-9._]+\.[a-zA-Z0-9_]+\(.*\)$ ]] && {
+    echo "错误：无效的命令格式"
+    echo "期望格式：invoke 服务名.方法名(参数)"
+    exit 1
+}
+
+# 提取服务名（用于服务发现）
+SERVICE_NAME=$(echo "$INVOKE_CMD" | sed 's/invoke \([^ ]*\)\..*/\1/')
+
+# 确定目标地址
+if [ -z "$TARGET" ]; then
+    echo "正在发现服务: $SERVICE_NAME"
+    PROVIDER=$(java -jar "$JAR_FILE" ServiceDiscovery "$SERVICE_NAME" 2>/dev/null) || {
+        echo "错误：无法发现服务 $SERVICE_NAME，请检查："
+        echo "1. 服务是否已注册到ZooKeeper"
+        echo "2. ZooKeeper是否正常运行"
+        echo "3. 或者手动指定主机:端口"
+        exit 1
+    }
+    echo "找到提供者: $PROVIDER"
+    TARGET="$PROVIDER"
+fi
+
+# 解析主机和端口
+if [[ "$TARGET" == *":"* ]]; then
+    HOST=$(echo "$TARGET" | cut -d':' -f1)
+    PORT=$(echo "$TARGET" | cut -d':' -f2)
+else
+    HOST="$TARGET"
+    # 从配置文件读取默认端口
+    DEFAULT_PORT=$(grep "^dubbo.default.port=" "$SCRIPT_DIR/config.properties" 2>/dev/null | cut -d'=' -f2 | tr -d ' ')
+    PORT="${DEFAULT_PORT:-20880}"
+fi
+
+# 验证端口
+[[ ! "$PORT" =~ ^[0-9]+$ ]] && {
+    echo "错误：无效的端口号: $PORT"
+    exit 1
+}
+
+# 调用服务
+echo "正在调用服务..."
+java -jar "$JAR_FILE" "$INVOKE_CMD" "$HOST" "$PORT"

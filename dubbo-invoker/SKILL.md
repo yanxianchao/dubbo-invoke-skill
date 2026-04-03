@@ -1,91 +1,60 @@
 ---
-name: dubbo-telnet-invoker
-description: Dubbo service invocation skill via telnet protocol. Automatically discovers service providers from ZooKeeper and executes invocations. Triggers when user inputs "invoke service.full.name.method(parameters)" format commands.
+name: dubbo-invoker
+description: 用于线下环境测试DUBBO接口，输入接口路径和参数，输出格式化的接口返回值。触发条件：当用户输入类似"invoke xxxx.XxxxFacade.method(parameters)"时触发此技能。
 ---
 
-# Dubbo Telnet Invoker
+# Dubbo接口 调用器
 
-## Usage
+## 工作原理
 
-The invoke script is located in the same directory as this SKILL.md file.
+1. **服务发现**: 通过脚本调用java程序，从 ZooKeeper 发现服务提供者的ip地址和端口
+2. **执行调用**: 通过脚本调用java程序，执行 dubbo 调用
 
-### Basic invocation format
-```bash
-./invoke "invoke service.full.name.method(parameters)"
-```
-
-### Example
-```bash
-./invoke "invoke com.example.dubboservice.dubbo.api.DemoService.getUserInfo(1)"
-```
-
-## Specify service address
-
-If the service address is known, specify it directly:
+## 脚本调用
 
 ```bash
-./invoke "invoke service.full.name.method(parameters)" host:port
+~/.agents/skills/dubbo-invoker/scripts/invoke "invoke xxxx.XxxxFacade.method(parameters)"
 ```
 
-### Example
-```bash
-./invoke "invoke com.example.service.UserService.getUser(1)" 127.0.0.1:20880
-```
+## 核心功能
 
-## Output format
+1. **自动服务发现** - 从 ZooKeeper 获取服务提供者
+2. **方法调用** - 通过 telnet 协议执行调用
+3. **结果格式化** - 结构化输出调用结果
 
-Display results in the following structured format:
+## 输出格式
 
-📋 DUBBO Interface Call Report
+按以下结构化格式显示结果：
 
-🎯 Interface Information
-- Interface Path: com.example.dubboservice.dubbo.api.DemoService.getUserDetail
-- Target Machine: 192.168.2.227:20880
-- Call Time: 2026-02-01 13:36:09
-- Response Time: 16 ms
+📋 DUBBO 接口调用报告
 
-📥 Request Parameters
+🎯 接口信息
+- 接口路径: com.example.dubboservice.dubbo.api.DemoService.getUserDetail
+- 目标机器: 192.168.2.227:20880
+- 调用时间: 2026-02-01 13:36:09
+- 响应时间: 16 ms
+
+📥 请求参数
 [
     "1"
 ]
 
-📤 Response Result
+📤 响应结果
 {
     "service": "DemoService",
     "data": {
         "address": {
-            "city": "Shenzhen",
-            "district": "Nanshan",
-            "province": "Guangdong",
-            "street": "Kejiyuan Road 1",
+            "city": "深圳",
+            "district": "南山",
+            "province": "广东",
+            "street": "科技园路1号",
             "zipCode": "518000"
         },
         "age": 26,
         "createTime": 1769924169233,
         "email": "user1@example.com",
         "id": 1,
-        "name": "User1"
+        "name": "用户1"
     },
     "elapsed": 0
 }
-
-## Working principle
-
-1. **Service Discovery**: If no service address is specified, automatically discover service providers from ZooKeeper
-2. **Connection Test**: Verify service provider availability
-3. **Execute Invocation**: Execute dubbo invocation via telnet protocol
-
-## Configuration
-
-Modify the `config.properties` file to configure:
-
-```properties
-# ZooKeeper registry address
-zookeeper.connection.string=127.0.0.1:2181
-
-# Default Dubbo service port
-dubbo.default.port=20880
-
-# Connection timeout (milliseconds)
-connection.timeout=3000
-```
